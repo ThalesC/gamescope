@@ -66,6 +66,7 @@
 #include "InputEmulation.h"
 #include "commit.h"
 #include "Timeline.h"
+#include "AutoOrientation.h"
 #include "Utils/NonCopyable.h"
 
 #if HAVE_PIPEWIRE
@@ -2317,6 +2318,34 @@ bool wlserver_process_hotkeys( wlr_keyboard *keyboard, uint32_t key, bool press 
 	{
 		std::string sPressedKeySymsDebugName = ComputeDebugName( s_setPressedKeySyms );
 		log_binding.debugf( "Looking for: [%s].", sPressedKeySymsDebugName.c_str() );
+	}
+
+	static bool s_bAutoOrientationToggleComboDown = false;
+	const bool bAutoOrientationToggleCombo =
+		gamescope::IsAutoOrientationStarted() &&
+		( keyboard->modifiers.depressed & WLR_MODIFIER_LOGO ) &&
+		keysym == XKB_KEY_R;
+
+	if ( s_bAutoOrientationToggleComboDown && !press && keysym == XKB_KEY_R )
+	{
+		s_bAutoOrientationToggleComboDown = false;
+		return true;
+	}
+
+	if ( bAutoOrientationToggleCombo )
+	{
+		if ( press && !s_bAutoOrientationToggleComboDown )
+		{
+			s_bAutoOrientationToggleComboDown = true;
+			bool bEnabled = gamescope::ToggleAutoOrientationEnabled();
+			wl_log.infof( "Auto orientation %s by Super+R", bEnabled ? "enabled" : "disabled" );
+		}
+		else if ( !press )
+		{
+			s_bAutoOrientationToggleComboDown = false;
+		}
+
+		return true;
 	}
 
 	{
