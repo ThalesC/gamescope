@@ -295,6 +295,17 @@ namespace gamescope
 			return false;
 		}
 
+		virtual bool HackSetInternalOrientation( GamescopePanelOrientation eOrientation ) override
+		{
+			{
+				std::shared_lock lock{ m_mutInit };
+				if ( m_bInittedChild )
+					return m_pChild->HackSetInternalOrientation( eOrientation );
+			}
+
+			return false;
+		}
+
 		virtual void HackUpdatePatchedEdid() override
 		{
             {

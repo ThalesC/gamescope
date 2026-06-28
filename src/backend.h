@@ -362,6 +362,7 @@ namespace gamescope
 
         // This will move to the connector and be deprecated soon.
         virtual bool HackTemporarySetDynamicRefresh( int nRefresh ) = 0;
+        virtual bool HackSetInternalOrientation( GamescopePanelOrientation eOrientation ) = 0;
         virtual void HackUpdatePatchedEdid() = 0;
 
         virtual bool NeedsFrameSync() const = 0;
@@ -399,6 +400,7 @@ namespace gamescope
     {
     public:
         virtual bool HackTemporarySetDynamicRefresh( int nRefresh ) override { return false; }
+        virtual bool HackSetInternalOrientation( GamescopePanelOrientation eOrientation ) override { return false; }
         virtual void HackUpdatePatchedEdid() override {}
 
         virtual bool NeedsFrameSync() const override;
@@ -482,4 +484,3 @@ inline gamescope::IBackend *GetBackend()
 {
     return gamescope::IBackend::Get();
 }
-

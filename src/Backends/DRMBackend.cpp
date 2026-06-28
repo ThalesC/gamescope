@@ -2182,17 +2182,31 @@ namespace gamescope
 
 	void CDRMConnector::UpdateEffectiveOrientation( const drmModeModeInfo *pMode )
 	{
-		if (g_bEnableDRMRotationShader)
+		if ( g_bUseRotationShader && this->GetScreenType() == GAMESCOPE_SCREEN_TYPE_INTERNAL )
 		{
-			drm_log.infof("Using rotation shader");
-			if (g_DesiredInternalOrientation == GAMESCOPE_PANEL_ORIENTATION_270) {
-				m_ChosenOrientation = GAMESCOPE_PANEL_ORIENTATION_180;
-			} else {
+			switch ( g_DesiredInternalOrientation )
+			{
+			case GAMESCOPE_PANEL_ORIENTATION_90:
+				g_bEnableDRMRotationShader = true;
 				m_ChosenOrientation = GAMESCOPE_PANEL_ORIENTATION_0;
+				return;
+			case GAMESCOPE_PANEL_ORIENTATION_270:
+				g_bEnableDRMRotationShader = true;
+				m_ChosenOrientation = GAMESCOPE_PANEL_ORIENTATION_180;
+				return;
+			case GAMESCOPE_PANEL_ORIENTATION_180:
+				g_bEnableDRMRotationShader = false;
+				m_ChosenOrientation = GAMESCOPE_PANEL_ORIENTATION_180;
+				return;
+			case GAMESCOPE_PANEL_ORIENTATION_0:
+				g_bEnableDRMRotationShader = false;
+				m_ChosenOrientation = GAMESCOPE_PANEL_ORIENTATION_0;
+				return;
+			default:
+				break;
 			}
-			return;
 		}
-        
+
 		if ( this->GetScreenType() == GAMESCOPE_SCREEN_TYPE_INTERNAL && g_DesiredInternalOrientation != GAMESCOPE_PANEL_ORIENTATION_AUTO )
 		{
 			m_ChosenOrientation = g_DesiredInternalOrientation;
@@ -3360,6 +3374,31 @@ bool drm_set_resolution( struct drm_t *drm, int width, int height )
 	return drm_set_mode(drm, mode);
 }
 
+bool drm_set_internal_orientation( struct drm_t *drm, GamescopePanelOrientation eOrientation )
+{
+	if ( !drm->pConnector || drm->pConnector->GetScreenType() != gamescope::GAMESCOPE_SCREEN_TYPE_INTERNAL )
+		return false;
+
+	if ( eOrientation == GAMESCOPE_PANEL_ORIENTATION_AUTO )
+		return false;
+
+	if ( g_DesiredInternalOrientation == eOrientation )
+		return true;
+
+	drm_log.infof( "setting internal display orientation to %d from %d", int( eOrientation ), int( drm->pConnector->GetCurrentOrientation() ) );
+	g_DesiredInternalOrientation = eOrientation;
+
+	int nRefreshHz = g_nDynamicRefreshHz;
+	if ( nRefreshHz == 0 )
+		nRefreshHz = gamescope::ConvertmHzToHz( g_nOutputRefresh );
+
+	bool bSuccess = drm_set_refresh( drm, nRefreshHz );
+	if ( bSuccess )
+		WritePatchedEdid( drm->pConnector->GetRawEDID(), drm->pConnector->GetHDRInfo(), g_bRotated );
+
+	return bSuccess;
+}
+
 bool drm_get_vrr_capable(struct drm_t *drm)
 {
 	if ( drm->pConnector )
@@ -3939,6 +3978,11 @@ namespace gamescope
 			return drm_set_refresh( &g_DRM, nRefresh );
 		}
 
+		virtual bool HackSetInternalOrientation( GamescopePanelOrientation eOrientation ) override
+		{
+			return drm_set_internal_orientation( &g_DRM, eOrientation );
+		}
+
 		virtual void HackUpdatePatchedEdid() override
 		{
 			if ( !GetCurrentConnector() )
@@ -4106,4 +4150,3 @@ int HackyDRMPresent( const FrameInfo_t *pFrameInfo, bool bAsync )
 {
 	return static_cast<gamescope::CDRMBackend *>( GetBackend() )->Present( pFrameInfo, bAsync );
 }
-

@@ -87,6 +87,7 @@
 #include "log.hpp"
 #include "Utils/Defer.h"
 #include "win32_styles.h"
+#include "AutoOrientation.h"
 #include "edid.h"
 #include "hdmi.h"
 #include "convar.h"
@@ -96,6 +97,8 @@
 #include "BufferMemo.h"
 #include "Utils/Process.h"
 #include "Utils/Algorithm.h"
+
+extern GamescopePanelOrientation g_DesiredInternalOrientation;
 
 #include "wlr_begin.hpp"
 #include "wlr/types/wlr_pointer_constraints_v1.h"
@@ -7851,6 +7854,14 @@ void update_edid_prop()
 	}
 }
 
+static void update_xwayland_output_modes()
+{
+	wlserver_lock();
+	for (size_t i = 0; wlserver_get_xwayland_server(i); i++)
+		wlserver_set_xwayland_server_mode( i, g_nOutputWidth, g_nOutputHeight, g_nOutputRefresh );
+	wlserver_unlock();
+}
+
 extern bool g_bLaunchMangoapp;
 
 extern void ShutdownGamescope();
@@ -8018,6 +8029,8 @@ steamcompmgr_main(int argc, char **argv)
 					sscanf(optarg, "%d,%d", &g_customCursorHotspotX, &g_customCursorHotspotY);
 				} else if (strcmp(opt_name, "fade-out-duration") == 0) {
 					g_FadeOutDuration = atoi(optarg);
+				} else if (strcmp(opt_name, "auto-orientation") == 0) {
+					// Already handled by main.cpp.
 				} else if (strcmp(opt_name, "force-windows-fullscreen") == 0) {
 					bForceWindowsFullscreen = true;
 				} else if (strcmp(opt_name, "hdr-enabled") == 0 || strcmp(opt_name, "hdr-enable") == 0) {
@@ -8189,6 +8202,23 @@ steamcompmgr_main(int argc, char **argv)
 		}
 
 		g_SteamCompMgrWaiter.PollEvents();
+
+		if ( std::optional<GamescopePanelOrientation> oOrientation = gamescope::ConsumePendingAutoOrientation() )
+		{
+			const bool bAlreadyApplied = g_DesiredInternalOrientation == *oOrientation;
+			if ( !bAlreadyApplied && !GetBackend()->HackSetInternalOrientation( *oOrientation ) )
+			{
+				console_log.warnf( "Failed to apply auto orientation %d", int( *oOrientation ) );
+			}
+			else if ( !bAlreadyApplied )
+			{
+				update_xwayland_output_modes();
+				update_mode_atoms(root_ctx);
+				update_edid_prop();
+				XFlush(root_ctx->dpy);
+				force_repaint();
+			}
+		}
 
 		bool vblank = false;
 		if ( std::optional<gamescope::VBlankTime> pendingVBlank = GetVBlankTimer().ProcessVBlank() )
