@@ -25,6 +25,7 @@ sdl2_dep = dependency('SDL2', required: get_option('sdl2_backend'))
 avif_dep = dependency('libavif', version: '>=1.0.0', required: get_option('avif_screenshots'))
 pixman_dep = dependency('pixman-1')
 udev_dep = dependency('libudev')
+gio_dep = dependency('gio-2.0', required: get_option('auto_orientation'))
 
 wlroots_dep = dependency(
   'wlroots-0.18',
@@ -123,6 +124,7 @@ src = [
   'x11cursor.cpp',
   'InputEmulation.cpp',
   'LibInputHandler.cpp',
+  'AutoOrientation.cpp',
 ]
 
 luajit_dep = dependency( 'luajit' )
@@ -154,6 +156,7 @@ gamescope_cpp_args += '-DHAVE_LIBCAP=@0@'.format(cap_dep.found().to_int())
 gamescope_cpp_args += '-DHAVE_LIBEIS=@0@'.format(eis_dep.found().to_int())
 gamescope_cpp_args += '-DHAVE_LIBSYSTEMD=@0@'.format(libsystemd_dep.found().to_int())
 gamescope_cpp_args += '-DHAVE_SCRIPTING=1'
+gamescope_cpp_args += '-DHAVE_AUTO_ORIENTATION=@0@'.format(gio_dep.found().to_int())
 
 src += spirv_shaders
 src += protocols_server_src
@@ -200,7 +203,7 @@ gamescope_version = configure_file(
       xkbcommon, thread_dep, sdl2_dep, wlroots_dep,
       vulkan_dep, liftoff_dep, dep_xtst, dep_xmu, cap_dep, epoll_dep, pipewire_dep, librt_dep,
       stb_dep, displayinfo_dep, openvr_dep, dep_xcursor, avif_dep, dep_xi,
-      libdecor_dep, eis_dep, luajit_dep, libinput_dep, libsystemd_dep, pixman_dep, udev_dep,
+      libdecor_dep, eis_dep, luajit_dep, libinput_dep, libsystemd_dep, pixman_dep, udev_dep, gio_dep,
     ],
     install: true,
     cpp_args: gamescope_cpp_args,

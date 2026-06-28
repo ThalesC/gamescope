@@ -31,6 +31,7 @@
 #include "Utils/Version.h"
 #include "Utils/Process.h"
 #include "Utils/Defer.h"
+#include "AutoOrientation.h"
 
 #include "backends.h"
 #include "refresh_rate.h"
@@ -136,6 +137,7 @@ const struct option *gamescope_options = (struct option[]){
 	{ "fade-out-duration", required_argument, nullptr, 0 },
 	{ "use-rotation-shader", required_argument, nullptr, 0 },
 	{ "force-orientation", required_argument, nullptr, 0 },
+	{ "auto-orientation", no_argument, nullptr, 0 },
 	{ "force-windows-fullscreen", no_argument, nullptr, 0 },
 	{ "custom-refresh-rates", required_argument, nullptr, 0 },
 
@@ -204,6 +206,8 @@ const char usage[] =
 	"  --prefer-vk-device             prefer Vulkan device for compositing (ex: 1002:7300)\n"
 	"  --use-rotation-shader		  use rotation shader for rotating the screen\n"
 	"  --force-orientation            rotate the internal display (left, right, normal, upsidedown)\n"
+	"  --auto-orientation             rotate the internal display using iio-sensor-proxy\n"
+	"                                     can also be enabled with AUTO_ORIENTATION=1\n"
 	"  --force-windows-fullscreen     force windows inside of gamescope to be the size of the nested display (fullscreen)\n"
 	"  --cursor-scale-height          if specified, sets a base output height to linearly scale the cursor against.\n"
 	"  --virtual-connector-strategy   Specifies how we should make virtual connectors.\n"
@@ -374,6 +378,21 @@ bool g_bUseRotationShader = false;
 bool g_bEnableDRMRotationShader = false;
 
 GamescopePanelOrientation g_DesiredInternalOrientation = GAMESCOPE_PANEL_ORIENTATION_AUTO;
+
+static bool env_to_bool( const char *pszValue )
+{
+	if ( !pszValue )
+		return false;
+
+	if ( pszValue == "1"sv ||
+		 pszValue == "true"sv || pszValue == "TRUE"sv ||
+		 pszValue == "yes"sv || pszValue == "YES"sv ||
+		 pszValue == "on"sv || pszValue == "ON"sv )
+		return true;
+
+	return false;
+}
+
 static GamescopePanelOrientation force_orientation(const char *str)
 {
 	if (strcmp(str, "normal") == 0) {
@@ -831,7 +850,9 @@ int main(int argc, char **argv)
 					g_eGamescopeModeGeneration = parse_gamescope_mode_generation( optarg );
 				} else if (strcmp(opt_name, "force-orientation") == 0) {
 					g_DesiredInternalOrientation = force_orientation( optarg );
-                } else if (strcmp(opt_name, "use-rotation-shader") == 0) {
+				} else if (strcmp(opt_name, "auto-orientation") == 0) {
+					gamescope::SetAutoOrientationEnabled( true );
+				} else if (strcmp(opt_name, "use-rotation-shader") == 0) {
 					g_bUseRotationShader = true;
 				} else if (strcmp(opt_name, "custom-refresh-rates") == 0) {
 					g_customRefreshRates = parse_custom_refresh_rates( optarg );
@@ -1078,6 +1099,11 @@ int main(int argc, char **argv)
 	}
 #endif
 
+	if ( env_to_bool( getenv( "AUTO_ORIENTATION" ) ) )
+		gamescope::SetAutoOrientationEnabled( true );
+
+	gamescope::StartAutoOrientation();
+
 	std::thread steamCompMgrThread( steamCompMgrThreadRun, argc, argv );
 
 	handle_signal_action.sa_handler = handle_signal;
@@ -1089,6 +1115,8 @@ int main(int argc, char **argv)
 	sigaction(SIGUSR2, &handle_signal_action, nullptr);
 
 	wlserver_run();
+
+	gamescope::StopAutoOrientation();
 
 	steamCompMgrThread.join();
 
